@@ -870,6 +870,29 @@ class WidgetScheduleTest {
     }
 
     @Test
+    fun `周课表_被跨节课覆盖的槽不画spacer_避免最后一节被裁`() {
+        // 用户反馈"最后一节课显示不全"：跨节块已经按 slotSpan 占了多格高度，
+        // 被它盖住的 null 槽若再画 spacer 就重复占位，列超高把最后一行顶出画布。
+        val plan = WidgetSchedule.weekPlan(
+            hasSchedule = true,
+            week = 8,
+            coursesByDay = mapOf(
+                // 连堂课 1-4；另一天 3-4 造出槽 3 → 槽=[1,3]，1-4 覆盖两槽(span=2)
+                1 to listOf(unitCourse(1, 4, "连堂课")),
+                2 to listOf(unitCourse(3, 4, "别的课")),
+            ),
+            today = wednesday,
+        )
+        val cells = plan.columns[0].cells
+        assertEquals(2, cells.size)
+        val spacers = WidgetSchedule.weekSlotSpacers(cells)
+        // 槽0 有课→不画；槽1 被跨节块覆盖→不画
+        assertEquals(listOf(false, false), spacers)
+        assertEquals(2, cells[0]!!.slotSpan)
+        assertNull(cells[1])
+    }
+
+    @Test
     fun `周课表_同列同槽撞车先到先得`() {
         val plan = WidgetSchedule.weekPlan(
             hasSchedule = true,
@@ -901,6 +924,8 @@ class WidgetScheduleTest {
         assertEquals(120, WidgetSchedule.weekRowHeightDp(900, 2))
         // 不知道尺寸按 0（渲染走自然高）
         assertEquals(0, WidgetSchedule.weekRowHeightDp(0, 5))
+        // 矮盒子 11 节全有课：(350-30-98)/11≈20，不再卡在 30 导致溢出裁最后一行
+        assertEquals(20, WidgetSchedule.weekRowHeightDp(320, 11, 62 + WidgetSchedule.WEEKEND_STRIP_EXTRA_DP))
         // 7 列单列 43dp → 9dp 字号
         assertEquals(9, WidgetSchedule.weekNameSizeDp(43))
         // 43dp 行高 76：课名(≤3行) + 地点 + 开始时刻 全显示（信息齐全的关键）

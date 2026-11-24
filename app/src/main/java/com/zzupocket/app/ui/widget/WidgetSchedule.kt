@@ -546,7 +546,35 @@ object WidgetSchedule {
      */
     fun weekRowHeightDp(heightDp: Int, slotCount: Int, chromeDp: Int = WEEK_CHROME_DP_FOR_RENDER): Int {
         if (heightDp <= 0 || slotCount <= 0) return 0
-        return ((heightDp - chromeDp) / slotCount).coerceIn(30, 120)
+        // 下限 30 → 20：11 节全有课且盒子被拉矮（minResize 350dp）时，
+        // (320-98)/11≈20，若卡在 30 则 11×30+98=428 > 320 画布，最后几节被裁。
+        // 宁可让课名少显示一行（weekNameMaxLines 会自动收），也不能整行溢出。
+        return ((heightDp - chromeDp) / slotCount).coerceIn(20, 120)
+    }
+
+    /**
+     * 一列的每个槽是否要画等高 spacer（渲染层用）。
+     *
+     * 关键 bug 修复（2026-11-24 用户反馈"最后一节课显示不全"）：
+     * [WidgetWeekPlan] 里跨节课占 `slotSpan` 个槽，被它盖住的后续槽留 `null`；
+     * 但 null 也代表"这个槽本来没课"。渲染层如果对**所有** null 都画 rowHeight 高的
+     * spacer，跨节课就被算了两次（块高 rowHeight×span + 被盖槽的 spacer），列总高
+     * 超过画布，最后一行被裁。
+     *
+     * 返回与 [cells] 等长的列表：true=画 spacer，false=该槽被跨节课覆盖/本身有课，不画。
+     */
+    fun weekSlotSpacers(cells: List<WidgetWeekCell?>): List<Boolean> {
+        var covered = 0
+        return cells.map { cell ->
+            when {
+                cell != null -> {
+                    covered = (cell.slotSpan - 1).coerceAtLeast(0)
+                    false
+                }
+                covered > 0 -> { covered--; false }
+                else -> true
+            }
+        }
     }
 
     /** 课名字号按列宽分档：≥58dp 用 11dp，48~57 用 10dp，7 列的 43dp 用 9dp */

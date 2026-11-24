@@ -163,10 +163,13 @@ class WeekClassesWidget : AppWidgetProvider() {
                 )
                 columnRv.removeAllViews(R.id.week_cells)
 
-                column.cells.forEach { cell ->
+                // 被跨节课覆盖的槽不能再画 spacer——否则跨节块(rowHeight×span)与
+                // 被盖槽的 spacer(rowHeight)重复占位，列超高把最后一节课裁掉。
+                val spacers = WidgetSchedule.weekSlotSpacers(column.cells)
+                column.cells.forEachIndexed { cellIndex, cell ->
                     when {
-                        cell == null -> {
-                            // 空槽（或被跨节格覆盖）：等高的隐形占位，行线才对得齐
+                        cell == null && spacers[cellIndex] -> {
+                            // 真正的空槽（没被跨节格盖住）：等高隐形占位，行线才对得齐
                             val spacer = RemoteViews(context.packageName, R.layout.widget_week_cell)
                             spacer.setViewVisibility(R.id.week_cell_name, View.GONE)
                             spacer.setViewVisibility(R.id.week_cell_place, View.GONE)
@@ -180,7 +183,7 @@ class WeekClassesWidget : AppWidgetProvider() {
                             columnRv.addView(R.id.week_cells, spacer)
                         }
 
-                        else -> {
+                        cell != null -> {
                             val cellRv = RemoteViews(context.packageName, R.layout.widget_week_cell)
                             cellRv.setTextViewText(R.id.week_cell_name, cell.name)
                             cellRv.setTextViewText(R.id.week_cell_place, cell.place)
