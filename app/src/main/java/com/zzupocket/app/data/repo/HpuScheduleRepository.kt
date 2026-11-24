@@ -9,6 +9,9 @@ import com.zzupocket.app.data.db.SemesterEntity
 import com.zzupocket.app.data.db.TimetableSyncEntity
 import com.zzupocket.app.data.eas.HpuEamsClient
 import com.zzupocket.app.data.eas.HpuScheduleParser
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 /**
@@ -33,10 +36,42 @@ class HpuScheduleRepository(
     }
 
     /**
+     * 并发去重：真机日志（2026-11-24 17:12）证实 ScheduleScreen 与 CourseOverviewScreen
+     * 两个 ViewModel 实例会在同一瞬间各自触发 sync，两个 WebView 并发 loadUrl + 写 CookieManager
+     * ——这正是会话互冲、学期页拿到空壳（len=1483）的根因。
+     *
+     * 这里用「in-flight 复用」而不是简单串行：第一个调用者真正抓取，其余调用者 await 同一个
+     * Deferred 拿到完全相同的结果，不重复请求、不重复落库。抓取结束即清空，下次调用正常重抓。
+     */
+    private val syncMutex = Mutex()
+    private var inFlight: CompletableDeferred<SyncResult>? = null
+
+    suspend fun sync(): SyncResult {
+        // 已经有同步在跑：直接等它的结果，不再开第二个 WebView
+        inFlight?.let { return it.await() }
+        return syncMutex.withLock {
+            inFlight?.let { return@withLock it.await() }
+            val deferred = CompletableDeferred<SyncResult>()
+            inFlight = deferred
+            try {
+                val result = doSync()
+                deferred.complete(result)
+                result
+            } catch (e: Throwable) {
+                // 异常也透传给等待者，避免它们永远挂住
+                deferred.completeExceptionally(e)
+                throw e
+            } finally {
+                inFlight = null
+            }
+        }
+    }
+
+    /**
      * 同步当前学期课表。流程：会话校验 → 学期页 → 课表 → 落库。
      * 只有会话有效才动手；绝不在没登录时拿空数据覆盖已有缓存。
      */
-    suspend fun sync(): SyncResult {
+    private suspend fun doSync(): SyncResult {
         com.zzupocket.app.core.CrashLog.i("schedule", "sync start, hasSession=${session.hasSession()}")
         if (!session.hasSession() || !session.isValid()) {
             com.zzupocket.app.core.CrashLog.w("schedule", "sync abort: not logged in / session invalid (webvpn block?)")
