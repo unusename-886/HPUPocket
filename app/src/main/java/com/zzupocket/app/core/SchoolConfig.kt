@@ -42,7 +42,8 @@ object SchoolConfig {
     const val HOST_UIA = "uia.hpu.edu.cn"
     const val HOST_SSO = "sso.hpu.edu.cn"
     const val HOST_JW = "zhjw.hpu.edu.cn"
-    // 旧移动端接口域名 lgjw.hpu.edu.cn（2024 年）现已整站跳 WebVPN，不再直连，代码里不留常量。
+    // 旧移动端接口域名 lgjw.hpu.edu.cn 的 /app-ws/ JSON 接口（2024 年）已整站跳 WebVPN，
+    // 不再直连；但 /app-web/ 是另一个 H5 前端入口（见下方 URL_FREE_ROOM_H5），不要混为一谈。
     const val HOST_WEBVPN = "webvpn.hpu.edu.cn"
 
     const val URL_UIA = "https://$HOST_UIA/"
@@ -56,6 +57,15 @@ object SchoolConfig {
      * `classroom/apply/free!search.action` 是结果表。与课表同源同会话。
      */
     const val URL_JW_EAMS = "${URL_JW}eams/"
+
+    /**
+     * 空闲教室查询入口（企业微信 H5，`app-web` 前端路由）。
+     *
+     * 注意与已失效的 `lgjw.hpu.edu.cn/app-ws/` JSON 接口区分：那是 2024 年的旧接口，
+     * 已整站跳 WebVPN；这里是 `/app-web/#/login` 前端页面，由企业微信/浏览器承载。
+     * 原生查询页（HpuFreeRoomClient）保留作回退，但入口改走这个链接。
+     */
+    const val URL_FREE_ROOM_H5 = "https://lgjw.hpu.edu.cn/app-web/#/login"
 
     /**
      * 微后勤「数字后勤服务大厅」（`whgfwdt.hpu.edu.cn`）的 H5 —— **本版不接入，代码里没有入口**。

@@ -120,6 +120,9 @@ fun TodayScreen(
             // ③ 宿舍用电：上次查询结果缓存在本地，秒开不联网；点进去手动刷新/切换房间
             TodayElectricityCard(onOpenElectricity = onOpenElectricity)
 
+            // ④ 用电趋势：本机历史记录的剩余电量走势（照明/空调两条线）
+            TodayElectricityTrendCard()
+
             Spacer(Modifier.height(4.dp))
         }
     }

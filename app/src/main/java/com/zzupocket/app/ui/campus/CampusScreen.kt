@@ -184,7 +184,7 @@ fun CampusScreen(
                 Entry(
                     Icons.Filled.MeetingRoom,
                     "空闲教室",
-                    "按日期和节次查哪个教室没人用",
+                    "企业微信 H5 查询 · 需在企业微信内打开",
                     onOpenFreeRoom,
                 )
             }

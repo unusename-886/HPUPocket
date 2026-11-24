@@ -1,6 +1,8 @@
 package com.zzupocket.app.ui.nav
 
+import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,6 +59,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.zzupocket.app.core.AppGraph
+import com.zzupocket.app.core.SchoolConfig
 import com.zzupocket.app.data.prefs.UiPrefs
 import com.zzupocket.app.data.update.AppUpdate
 import com.zzupocket.app.data.update.UpdateCenter
@@ -254,7 +257,16 @@ fun AppNav(initialRoute: String? = null, routeToken: Int = 0) {
                         onOpenWidgetSettings = { navController.navigate(ROUTE_WIDGET_SETTINGS) },
                         onOpenStorage = { navController.navigate(ROUTE_STORAGE) },
                         onOpenElectricity = { navController.navigate(ROUTE_ELECTRICITY) },
-                        onOpenFreeRoom = { navController.navigate(ROUTE_FREE_ROOM) },
+                        // 空闲教室改走企业微信 H5（原生查询页教务 POST 常年超时，见真机日志）
+                        onOpenFreeRoom = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(SchoolConfig.URL_FREE_ROOM_H5)),
+                                )
+                            }.onFailure {
+                                Toast.makeText(context, "没有找到可用的浏览器", Toast.LENGTH_SHORT).show()
+                            }
+                        },
                     )
                 }
                 composable(ROUTE_APPEARANCE) {

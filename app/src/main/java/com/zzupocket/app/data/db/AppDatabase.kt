@@ -11,6 +11,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.flow.Flow
 
 // ── 实体 ────────────────────────────────────────────────────────────────
 
@@ -64,6 +65,31 @@ interface AppSettingsDao {
     suspend fun upsert(settings: AppSettingsEntity)
 }
 
+/**
+ * 电量读数 DAO。
+ *
+ * 主键 (accountType, roomId, ts) 天然幂等：同一房间同一时刻重复刷新只会覆盖一条，
+ * 不会因为一键刷新把历史撑爆。趋势图按 roomId 过滤、按 ts 升序取。
+ */
+@Dao
+interface EnergyReadingDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(readings: List<EnergyReadingEntity>)
+
+    /** 某房间全部读数（升序），供趋势图算余额走势 */
+    @Query("SELECT * FROM energy_readings WHERE roomId = :roomId ORDER BY ts ASC")
+    fun observeByRoom(roomId: String): Flow<List<EnergyReadingEntity>>
+
+    /** 近 N 条（升序），用于首页卡判断有无足够历史画趋势 */
+    @Query("SELECT * FROM energy_readings WHERE roomId = :roomId ORDER BY ts DESC LIMIT :limit")
+    suspend fun recentByRoom(roomId: String, limit: Int): List<EnergyReadingEntity>
+
+    /** 某表计的最近 N 条（用于趋势图，用户一般固定一个宿舍，不按 roomId 拆） */
+    @Query("SELECT * FROM energy_readings WHERE accountType = :type ORDER BY ts DESC LIMIT :limit")
+    fun observeByType(type: String, limit: Int): Flow<List<EnergyReadingEntity>>
+}
+
 @Dao
 interface KvCacheDao {
 
@@ -99,6 +125,7 @@ interface KvCacheDao {
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
+    abstract fun energyReadingDao(): EnergyReadingDao
     abstract fun settingsDao(): AppSettingsDao
     abstract fun kvCacheDao(): KvCacheDao
     abstract fun semesterDao(): SemesterDao

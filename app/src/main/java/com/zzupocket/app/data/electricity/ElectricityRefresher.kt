@@ -1,6 +1,7 @@
 package com.zzupocket.app.data.electricity
 
 import com.zzupocket.app.data.prefs.ElectricityPrefsStore
+import com.zzupocket.app.data.repo.EnergyReadingRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -14,6 +15,7 @@ class ElectricityRefresher(
     private val prefs: ElectricityPrefsStore,
     private val south: SdcxElectricityClient,
     private val north: SdcxElectricityClient,
+    private val readings: EnergyReadingRepository,
 ) {
     /** @return 新读数；没记住选择 / 楼栋已不存在 / 查询无数据时返回 null */
     suspend fun refresh(): SdcxElectricityClient.QueryResult? = withContext(Dispatchers.IO) {
@@ -26,6 +28,7 @@ class ElectricityRefresher(
             client.queryRoom(group, cached.floorId, cached.roomId, home.viewState)
                 .takeIf { it.hasData }
                 ?.also {
+                    readings.save(it)   // 落本地历史，供首页趋势图用
                     prefs.saveReading(
                         it,
                         listOf(cached.campusLabel, cached.base, cached.floorLabel, cached.roomLabel)

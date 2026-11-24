@@ -83,12 +83,18 @@ object AppGraph {
     val sdcxElectricityClient: com.zzupocket.app.data.electricity.SdcxElectricityClient
         get() = electricityNorth
 
+    /** 电量读数本地历史（每次查询成功都落库，供首页趋势图用） */
+    val energyReadingRepo: com.zzupocket.app.data.repo.EnergyReadingRepository by lazy {
+        com.zzupocket.app.data.repo.EnergyReadingRepository(db.energyReadingDao())
+    }
+
     /** 首页电量卡的「一键刷新」：用记住的选择重放查询（不经过 UI） */
     val electricityRefresher: com.zzupocket.app.data.electricity.ElectricityRefresher by lazy {
         com.zzupocket.app.data.electricity.ElectricityRefresher(
             prefs = electricityPrefs,
             south = electricitySouth,
             north = electricityNorth,
+            readings = energyReadingRepo,
         )
     }
 

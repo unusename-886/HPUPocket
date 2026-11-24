@@ -61,6 +61,7 @@ class ElectricityViewModel : ViewModel() {
     private var floorVs = ""
 
     private val prefs: ElectricityPrefsStore get() = AppGraph.electricityPrefs
+    private val readings get() = AppGraph.energyReadingRepo
 
     private fun client(campus: Campus): SdcxElectricityClient =
         if (campus == Campus.SOUTH) AppGraph.electricitySouth else AppGraph.electricityNorth
@@ -209,6 +210,7 @@ class ElectricityViewModel : ViewModel() {
                         querying = false,
                         queriedAt = System.currentTimeMillis(),
                     )
+                    readings.save(result)   // 落本地历史，供首页趋势图用
                     prefs.saveReading(result, locationText(_state.value))
                 } else {
                     CrashLog.w("electricity", "balance not found in result page")
