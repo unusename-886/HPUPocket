@@ -2,7 +2,7 @@
 
 河南理工大学校园助手（Android） · 基于上游项目 [ZZUPocket](https://github.com/3beuml/ZZUPocket)（MIT）适配
 
-> **适配状态（2026-11-24，v0.2.7-hpu）**：河南理工版已可用——**统一认证登录、教务课表、
+> **适配状态（2026-12-01，v0.2.8-hpu）**：河南理工版已可用——**统一认证登录、教务课表、
 > 宿舍电费**均已接通；电费含三级联动搜索宿舍、一键刷新，并在首页展示余额与**本机记录趋势图**。
 > **空闲教室**改为跳转企业微信 H5（`lgjw.hpu.edu.cn/app-web/#/login`，需在企业微信内打开）；
 > **图书馆（座位/研讨间）尚未实现**（协议已测绘，见
@@ -13,10 +13,10 @@
 > 下方功能清单更新记录描述的是**上游郑州大学版**的既有实现，保留作为移植参考。
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-0.2.7--hpu-brightgreen)](../../releases)
+[![Release](https://img.shields.io/badge/release-0.2.8--hpu-brightgreen)](../../releases)
 [![Android](https://img.shields.io/badge/Android-12%2B-3ddc84?style=flat&logo=android&logoColor=white)](#构建)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7f52ff?style=flat&logo=kotlin&logoColor=white)](#技术栈)
-![Tests](https://img.shields.io/badge/unit%20tests-290-brightgreen)
+![Tests](https://img.shields.io/badge/unit%20tests-291-brightgreen)
 
 > ⚠️ 本项目是非官方项目。
 > 接口来自公开网页的协议整理与社区项目经验，**随时可能失效或被学校调整**；
@@ -179,7 +179,7 @@
 ## 下载安装
 
 河南理工版处于**早期适配阶段**，只有预发布包，请到 [Releases](../../releases) 下载
-`HPUPocket-0.2.7-hpu-release.apk`（Android 12 / API 31 及以上）。由于 `applicationId` 与郑州大学版
+`HPUPocket-0.2.8-hpu-release.apk`（Android 12 / API 31 及以上）。由于 `applicationId` 与郑州大学版
 不同（`com.hpupocket.app` vs 上游包名），两版可在同一台手机共存、数据互不影响。
 
 > **这个包是 debug 签名构建的**：仅用于试用与验证，不是正式发布签名。等河南理工版接入稳定后
@@ -266,7 +266,7 @@ compileSdk 36。AGP 8.7.3 是刻意固定的，配 `android.suppressUnsupportedC
 **不要顺手升级 AGP / Gradle / Kotlin**，会带出一串连锁改动。
 
 ```bash
-./gradlew :app:testDebugUnitTest   # 单元测试（290 个）
+./gradlew :app:testDebugUnitTest   # 单元测试（291 个）
 ./gradlew :app:assembleDebug       # 调试包
 ./gradlew :app:assembleRelease     # 发布包（开了 R8 混淆与资源压缩）
 ```

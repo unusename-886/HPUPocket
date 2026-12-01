@@ -40,12 +40,14 @@ android {
         // 7: 0.2.5-hpu —— 空闲教室：填教务自己的表单、UA 去 ;wv、登录页静默续期、异常栈日志
         // 8: 0.2.6-hpu —— 空闲教室补 project.id=1（教务 project not selected）、页面结构探针
         // 9: 0.2.7-hpu —— project.id 改放 URL query（body 无效）+ 入口页报错时扒首页真实链接
-        versionCode = 9
+        // 10: 0.2.8-hpu —— 电费本地记录+首页趋势图、空教室改跳企业微信H5、
+        //     课表同步并发去重、周课表最后一节裁切修复
+        versionCode = 10
         // 版本号不带 -P6 那种阶段后缀（阶段划分是 docs 的事）；预发行用标准 rc 标记（如 0.33.0-rc1），
         // AppUpdate.compareVersions 对它有专门规则：rc < 同号正式版，正式版发布后已装 rc 的用户能看到红点。
         // ⚠️ 升级判断只认 versionCode（Android 的规则），versionName 是给人看的；
         // 所以改名号（哪怕是"变小"的数字）都不会影响覆盖安装，每次发版 versionCode 必须 +1。
-        versionName = "0.2.7-hpu"
+        versionName = "0.2.8-hpu"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
