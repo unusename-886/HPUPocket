@@ -16,6 +16,11 @@
 -if @kotlinx.serialization.Serializable class **
 -keep class <1>$$serializer { *; }
 
-# Tink（EncryptedSharedPreferences 背后）用反射注册 KeyManager，保守整包保留。
--keep class com.google.crypto.tink.** { *; }
+# Tink（EncryptedSharedPreferences 背后）只用到 AeadConfig / DeterministicAeadConfig
+# 静态注册的 AesGcm + AesSiv：R8 的可达性分析会沿调用链保留这些类，不需要整包 keep。
+# protobuf 反射所需的 GeneratedMessageLite 子类 <fields> 由 tink-android AAR 自带的
+# META-INF/proguard/protobuf.pro 保留（合并后的规则见 mapping/release/configuration.txt）。
+# 整包 -keep 会把 jwt / signature / hybrid / mac / prf / streamingaead 等用不到的算法族、
+# 430 个生成的 proto 消息和 360 个 shaded protobuf 类全部钉在 dex 里，纯浪费体积。
+# 若运行时报 KeyManager 注册 / protobuf 反射失败，按异常里的类名补精确 keep，不要退回整包。
 -dontwarn com.google.crypto.tink.**

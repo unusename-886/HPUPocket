@@ -19,6 +19,21 @@ import androidx.security.crypto.MasterKey
  */
 class TokenStore(context: Context) {
 
+    /**
+     * 非敏感的会话存在标志。只放一个 boolean，首帧读它不用走 AndroidKeyStore + Tink。
+     * 真正的 Cookie 仍只存在加密的 secure_prefs 里。
+     */
+    private val flags: SharedPreferences by lazy {
+        context.applicationContext.getSharedPreferences(FILE_FLAGS, Context.MODE_PRIVATE)
+    }
+
+    val hasHpuSessionCached: Boolean
+        get() = flags.getBoolean(KEY_HAS_SESSION, false)
+
+    fun setHasHpuSession(has: Boolean) {
+        flags.edit().putBoolean(KEY_HAS_SESSION, has).apply()
+    }
+
     private val prefs: SharedPreferences by lazy {
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -38,7 +53,10 @@ class TokenStore(context: Context) {
      */
     var hpuCookies: String?
         get() = prefs.getString(KEY_HPU_COOKIES, null)
-        set(value) = prefs.edit().putString(KEY_HPU_COOKIES, value).apply()
+        set(value) {
+            prefs.edit().putString(KEY_HPU_COOKIES, value).apply()
+            setHasHpuSession(!value.isNullOrBlank())
+        }
 
     /** HPU 上次登录成功时间（毫秒） */
     var hpuLoginAt: Long
@@ -47,6 +65,8 @@ class TokenStore(context: Context) {
 
     companion object {
         private const val FILE_NAME = "secure_prefs"
+        private const val FILE_FLAGS = "session_flags"
+        private const val KEY_HAS_SESSION = "has_hpu_session"
         private const val KEY_HPU_COOKIES = "hpu_cookies"
         private const val KEY_HPU_LOGIN_AT = "hpu_login_at"
     }

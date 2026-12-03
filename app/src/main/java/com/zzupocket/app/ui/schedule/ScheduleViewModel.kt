@@ -167,9 +167,14 @@ class ScheduleViewModel : ViewModel() {
     /** 拉课表。sync() 自己抓当前学期，不需要外部传学期 id。 */
     private suspend fun syncCourseTable() {
         when (val r = AppGraph.hpuScheduleRepository.sync()) {
+            is com.zzupocket.app.data.repo.HpuScheduleRepository.SyncResult.Success -> Unit
+            is com.zzupocket.app.data.repo.HpuScheduleRepository.SyncResult.NotLoggedIn ->
+                // 以前这里是 `else -> Unit`，把 NotLoggedIn 直接吞掉，于是
+                // 「登录失效 → 重新登录」整条链路（ReLoginRequired → 灰字 → 登录页）
+                // 永远不触发。抛出去让 loadSemester 的后台同步 catch 到并设置 needsLogin。
+                throw com.zzupocket.app.core.AppError.ReLoginRequired()
             is com.zzupocket.app.data.repo.HpuScheduleRepository.SyncResult.Failure ->
                 _state.update { it.copy(error = r.message) }
-            else -> Unit
         }
     }
 
@@ -186,9 +191,23 @@ class ScheduleViewModel : ViewModel() {
     /** 本科课表缓存有效期：24 小时（学期内基本不变，调课也罕见） */
     private val CACHE_TTL_MS = 24L * 60 * 60 * 1000
 
+    /** 上次 resume 看到的登录时间；用来识别「刚重新登录成功」（adoptFromWebView 会更新它） */
+    private var lastLoginAt: Long = -1L
+
     fun onResume() {
         // 从「课程表设置」改完周次参数回来：先把新参数读进来（纯本地，不联网）
         viewModelScope.launch { reloadWeekSettings() }
+        // 登录页 popBackStack 回来并不会改变 hasSession（本地 Cookie 一直都在），
+        // 所以旧的「登录已失效」标志不会自己消失。用 loginAt 变化识别重新登录，
+        // 清掉标志并重建，让自动同步恢复、把新会话的课表拉回来。
+        val loginAt = AppGraph.hpuSessionStore.loginAt()
+        val relogged = lastLoginAt >= 0L && loginAt > lastLoginAt
+        lastLoginAt = loginAt
+        if (relogged) {
+            _state.update { it.copy(cacheNotice = null, cacheNoticeNeedsLogin = false) }
+            viewModelScope.launch { bootstrap() }
+            return
+        }
         if (!_state.value.started) {
             viewModelScope.launch { bootstrap() }
         } else if (_state.value.loggedIn != currentLoggedIn()) {
@@ -361,7 +380,13 @@ class ScheduleViewModel : ViewModel() {
         }
         renderLocal(semester, staleNotice, needsLogin = _state.value.cacheNoticeNeedsLogin)
 
-        val needSync = loggedIn && (forceSync || !hasData || stale)
+        // 会话已判定失效后，同步失败不会更新 fetchedAt，缓存会一直命中 stale，
+        // 于是每次 resume / 每次点进课表都发起一次注定失败的同步（用户报告
+        // 「每次点进课表界面都会同步一次课表，但是登录掉了同步不了」）。
+        // 停掉自动重试，只显示本地缓存 + 重新登录入口；用户手动刷新（forceSync）仍允许重试。
+        // 重新登录成功后 onResume 会清掉标志并重建，自动同步随之恢复。
+        val needSync = loggedIn &&
+            (forceSync || (!_state.value.cacheNoticeNeedsLogin && (!hasData || stale)))
         if (!needSync) return
 
         // ② 本地无数据：同步必须在渲染前完成（否则画不出来），失败报错

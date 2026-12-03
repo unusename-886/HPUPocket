@@ -2,7 +2,9 @@ package com.zzupocket.app.data.auth
 
 import android.webkit.CookieManager
 import com.zzupocket.app.data.eas.HpuEamsClient
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 
@@ -22,11 +24,29 @@ class HpuSessionStore(
     private val client: okhttp3.OkHttpClient,
 ) {
 
+    /**
+     * 启动恢复的屏障。任何要用到 WebView 会话的链路（课表同步）都先等它完成，
+     * 否则会撞上 "OkHttp 有 Cookie、WebView 还没有" 的空壳页。
+     */
+    private val restoreDone = CompletableDeferred<Unit>()
+
+    /** 等待启动时的会话恢复结束；异常也被吞掉，不会永久挂住调用方。 */
+    suspend fun awaitRestore() {
+        restoreDone.await()
+    }
+
+    /**
+     * 登录态快照。UI / ViewModel 只读这里，组合期不再碰 EncryptedSharedPreferences
+     * （它的首次初始化要走 AndroidKeyStore + Tink，不能放主线程）。
+     */
+    private data class SessionUi(val hasSession: Boolean, val loginAt: Long)
+    private val session = MutableStateFlow(SessionUi(store.hasHpuSessionCached, 0L))
+
     /** 是否已存过 HPU 会话 */
-    fun hasSession(): Boolean = !store.hpuCookies.isNullOrBlank()
+    fun hasSession(): Boolean = session.value.hasSession
 
     /** 上次登录时间（毫秒） */
-    fun loginAt(): Long = store.hpuLoginAt
+    fun loginAt(): Long = session.value.loginAt
 
     /**
      * 启动时把持久化的 Cookie 灌回**两套存储**：
@@ -37,12 +57,34 @@ class HpuSessionStore(
      * 却被弹回 `loginExt.action`。根因就是这里只恢复了 CookieJar，CookieManager 仍是旧的/空的，
      * 两套会话不一致。必须同步写回，WebView 才能带着同样有效的会话访问 EAMS。
      */
-    fun restore() {
-        if (!hasSession()) return
-        val cookies = store.hpuCookies.orEmpty()
-        cookieJar.seed(SchoolHosts.UIA, cookies)
-        syncToWebView(cookies)
+    suspend fun restore() {
+        // 解密读盘放 IO：首次访问会构建 MasterKey + EncryptedSharedPreferences。
+        val restored = runCatching {
+            withContext(Dispatchers.IO) {
+                val cookies = store.hpuCookies?.takeIf { it.isNotBlank() }
+                // 老版本用户升级上来时还没有这个标志，顺手补齐；之后首帧就不必再解密。
+                store.setHasHpuSession(cookies != null)
+                Restored(
+                    ui = SessionUi(cookies != null, if (cookies != null) store.hpuLoginAt else 0L),
+                    cookies = cookies,
+                )
+            }
+        }.getOrElse { Restored(SessionUi(false, 0L), null) }
+
+        // CookieManager / WebView 的写回留主线程；此时只剩轻量 binder 调用。
+        withContext(Dispatchers.Main.immediate) {
+            runCatching {
+                restored.cookies?.let { cookies ->
+                    cookieJar.seed(SchoolHosts.UIA, cookies)
+                    syncToWebView(cookies)
+                }
+            }
+            session.value = restored.ui
+            if (restoreDone.isActive) restoreDone.complete(Unit)
+        }
     }
+
+    private data class Restored(val ui: SessionUi, val cookies: String?)
 
     /**
      * 把会话 Cookie 写回 WebView 的 CookieManager。
@@ -122,12 +164,14 @@ class HpuSessionStore(
             it == "JSESSIONID" || it == "GSESSIONID" || it == "HuauAuthName"
         }
         if (!hasTgt && !hasVpnTicket && !hasEamsSession) return false
+        val loginAt = System.currentTimeMillis()
         store.hpuCookies = cookieHeader
-        store.hpuLoginAt = System.currentTimeMillis()
+        store.hpuLoginAt = loginAt
         cookieJar.seed(SchoolHosts.UIA, cookieHeader)
         // 登录刚采到的 Cookie 也按域规范化写回 CookieManager：避免父子域同名 Cookie 冲突，
         // 保证随后抓取用的 WebView 拿到的是同一份、按域正确的会话。
         syncToWebView(cookieHeader)
+        session.value = SessionUi(true, loginAt)
         com.zzupocket.app.core.CrashLog.i(
             "session",
             "adopted: tgt=$hasTgt vpnTicket=$hasVpnTicket eamsSession=$hasEamsSession names=$names",
@@ -195,6 +239,7 @@ class HpuSessionStore(
         store.hpuCookies = null
         store.hpuLoginAt = 0L
         cookieJar.clear()
+        session.value = SessionUi(false, 0L)
     }
 
     private object SchoolHosts {

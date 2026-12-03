@@ -59,9 +59,11 @@ data class DiagState(
     /** 河南理工统一认证会话是否存在 */
     val loggedIn: Boolean = false,
     val loginAt: Long = 0L,
-    /** 「检查会话」的结果：null = 还没查；true/false = 服务端是否仍认这个会话 */
+    /** 「检查会话」的结果：null = 还没查/无法判定；true/false = 服务端是否仍认这个会话 */
     val alive: Boolean? = null,
     val checking: Boolean = false,
+    /** 自检的文字结论（含「无法判定」），直接显示，别只写进 logcat */
+    val checkResult: String? = null,
     /** 桌面上每个组件实例的画布上报值/尺寸通道/字体实测行高；空串 = 还没收集到 */
     val widgetReport: String = "",
     /** 小组件几何卡是否展开（默认收起：平时不打扰，反馈小组件问题时再点开截图） */
@@ -89,12 +91,22 @@ class DiagnosticsViewModel : ViewModel() {
     /** 向学校探一次会话是否还有效（纯诊断，失败不改登录态） */
     fun checkSession() {
         if (_state.value.checking) return
-        _state.update { it.copy(checking = true) }
+        _state.update { it.copy(checking = true, checkResult = null) }
         viewModelScope.launch {
-            val alive = runCatching { AppGraph.hpuSessionStore.isValid() }.getOrDefault(false)
-            // 网络探测只在这里跑：它会重新走一遍 CAS 兑票，放在同步流程里会把 WebView 的会话换掉
-            runCatching { AppGraph.hpuSessionStore.probeNetwork() }
-            _state.update { it.copy(checking = false, alive = alive) }
+            // 用与课表同步完全一致的 WebView 会话判定（warmUp）：
+            //  - isValid() 只查本地 Cookie 名字，服务端会话过期照样返回 true，自检永远「有效」；
+            //  - probeNetwork() 用 OkHttp 直连会重新走一遍 CAS 兑票、把 WebView 的会话换掉，
+            //    连在诊断页点一下都会导致之后抓课表失败；它的结论以前还只写进 logcat 不显示。
+            // warmUp 无副作用，且 true/false/null 三态正好对应有效/失效/无法判定。
+            val verdict = runCatching {
+                AppGraph.hpuEamsWebFetcher.warmUp()
+            }.getOrElse { null }
+            val (alive, text) = when (verdict) {
+                true -> true to "会话有效，可以正常同步课表"
+                false -> false to "会话已失效，请重新登录（课表仍显示本地缓存）"
+                null -> null to "无法判定（WebView 超时），请以课表页提示为准"
+            }
+            _state.update { it.copy(checking = false, alive = alive, checkResult = text) }
             refreshSession()
         }
     }
@@ -184,7 +196,7 @@ fun DiagnosticsScreen(
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("会话自检", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "向教务发一次只读请求，确认学校那边是否还认这个会话（不会修改任何数据）。",
+                            "用与课表同步相同的 WebView 会话检查，确认学校那边是否还认这个会话。",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Button(
@@ -194,14 +206,14 @@ fun DiagnosticsScreen(
                         ) {
                             Text(if (state.checking) "检查中…" else "检查会话是否有效")
                         }
-                        state.alive?.let { alive ->
+                        state.checkResult?.let { result ->
                             Text(
-                                text = if (alive) "会话有效，可以正常同步课表" else "会话已失效，请重新登录",
+                                text = result,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (alive) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.error
+                                color = when (state.alive) {
+                                    true -> MaterialTheme.colorScheme.primary
+                                    false -> MaterialTheme.colorScheme.error
+                                    null -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                             )
                         }

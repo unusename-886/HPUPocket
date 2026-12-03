@@ -36,7 +36,10 @@ class HpuEamsClient(
                         "eas",
                         "fetchSemesterPage: webview session dead (homeExt bounced), abort",
                     )
-                    return@withContext null
+                    // 明确被弹回登录页 = 会话失效，不是网络/解析失败。抛出去让 Repository
+                    // 映射成 NotLoggedIn，界面才能引导重新登录；否则会被吞成一句永远
+                    // 无效的「请稍后重试」，用户只能反复重试（2026-12-01 用户报告）。
+                    throw com.zzupocket.app.core.AppError.ReLoginRequired()
                 }
                 true -> com.zzupocket.app.core.CrashLog.i("eas", "fetchSemesterPage: webview session ok")
                 null -> com.zzupocket.app.core.CrashLog.w(
@@ -59,6 +62,11 @@ class HpuEamsClient(
             "fetchSemesterPage: bodyLen=${html.length} bounced=$bounced " +
                 "parsed=${page != null} taskIds=${page?.taskIds?.size ?: -1}",
         )
+        if (bounced) {
+            // warmUp 超时没下结论时，页面正文仍是登录页 → 同样是会话失效，别当解析失败。
+            com.zzupocket.app.core.CrashLog.w("eas", "fetchSemesterPage: login page body → session dead")
+            throw com.zzupocket.app.core.AppError.ReLoginRequired()
+        }
         if (page == null) {
             com.zzupocket.app.core.CrashLog.w(
                 "eas",

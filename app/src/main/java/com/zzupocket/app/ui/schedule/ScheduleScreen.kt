@@ -163,19 +163,22 @@ fun ScheduleScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
                 )
             }
-            state.cacheNotice?.let { msg ->
-                Text(
-                    text = msg,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            // 登录过期 → 重试是没用的，只能重新走一次统一认证登录
-                            if (state.cacheNoticeNeedsLogin) onOpenLogin() else vm.refresh()
-                        }
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
-                )
+            // 会话失效时给明确按钮：原来只有一行可点灰字，用户根本找不到「重新登录」。
+            // 无缓存（weeks 为空）时由 NoSemesterBlock 里的登录按钮负责，避免重复显示。
+            if (state.cacheNoticeNeedsLogin && state.weeks.isNotEmpty()) {
+                ReLoginPromptCard(onLogin = onOpenLogin)
+            } else if (!state.cacheNoticeNeedsLogin) {
+                state.cacheNotice?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { vm.refresh() }
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                    )
+                }
             }
 
             state.notice?.let { msg ->
@@ -998,6 +1001,34 @@ private fun Modifier.dashedBorder(
     )
 }
 
+/**
+ * 会话失效时的显眼入口。原来只有一行可点灰字，用户根本找不到「重新登录」
+ * （2026-12-01 报告）。这里给明确按钮，并说明本地缓存仍在，避免误以为课表丢了。
+ */
+@Composable
+private fun ReLoginPromptCard(onLogin: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = "教务登录已失效",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+        Text(
+            text = "正在显示上次同步的本地课表，重新登录后会自动刷新。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        Button(onClick = onLogin) {
+            Text("重新登录")
+        }
+    }
+}
+
 @Composable
 private fun NoSemesterBlock(
     loggedIn: Boolean,
@@ -1035,6 +1066,9 @@ private fun NoSemesterBlock(
                 Text("暂时没有课表数据", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = onRefresh) { Text("重新获取") }
+                // 会话已失效时「重新获取」必然再次失败，必须同时给重新登录入口。
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = onLogin) { Text("重新登录 / 换账号") }
             }
         }
     }

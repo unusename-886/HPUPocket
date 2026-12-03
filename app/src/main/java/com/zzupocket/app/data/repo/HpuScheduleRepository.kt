@@ -72,6 +72,9 @@ class HpuScheduleRepository(
      * 只有会话有效才动手；绝不在没登录时拿空数据覆盖已有缓存。
      */
     private suspend fun doSync(): SyncResult {
+        // 启动恢复是异步的：必须等 Cookie 写回 WebView，否则 WebView 抓学期页
+        // 会拿到空壳 / 被弹回登录页（OkHttp 那条快路此时可能已经带上了 Cookie）。
+        session.awaitRestore()
         com.zzupocket.app.core.CrashLog.i("schedule", "sync start, hasSession=${session.hasSession()}")
         if (!session.hasSession() || !session.isValid()) {
             com.zzupocket.app.core.CrashLog.w("schedule", "sync abort: not logged in / session invalid (webvpn block?)")
@@ -96,8 +99,15 @@ class HpuScheduleRepository(
             com.zzupocket.app.core.CrashLog.i("schedule", "sync: persisted OK")
             SyncResult.Success
         }.getOrElse {
-            com.zzupocket.app.core.CrashLog.e("schedule", "sync exception", it)
-            SyncResult.Failure(it.message ?: "同步课表失败")
+            if (it is com.zzupocket.app.core.AppError.ReLoginRequired) {
+                // WebView 被弹回登录页：本地 Cookie 还在、isValid() 的本地检查拦不住，
+                // 但服务端会话已经不认了。归一成 NotLoggedIn，交给 UI 引导重新登录。
+                com.zzupocket.app.core.CrashLog.w("schedule", "sync: session dead → need re-login")
+                SyncResult.NotLoggedIn
+            } else {
+                com.zzupocket.app.core.CrashLog.e("schedule", "sync exception", it)
+                SyncResult.Failure(it.message ?: "同步课表失败")
+            }
         }
     }
 

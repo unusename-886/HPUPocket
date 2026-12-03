@@ -2,7 +2,9 @@ package com.zzupocket.app.ui.login
 
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -69,6 +71,9 @@ fun HpuLoginScreen(
     // WebView 回调可能多次命中教务域名，用普通变量守护只导入一次
     var captured by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    // 加载失败/超时的提示。原来这里一点处理都没有：CAS 服务器不可达时
+    // WebView 就是一整片白，用户不知道是网络问题还是 App 坏了。
+    var loadError by remember { mutableStateOf<String?>(null) }
 
     BackHandler(enabled = showWebView) { showWebView = false }
 
@@ -114,8 +119,9 @@ fun HpuLoginScreen(
                     }
                 },
                 actions = {
-                    // 手动兜底：用户已在 WebView 里看到教务首页，直接点完成登录
-                    if (showWebView && !done) {
+                    // 手动兜底：用户已在 WebView 里看到教务首页，直接点完成登录。
+                    // 加载失败时不要显示——此时点它只会得到「还没拿到登录会话」的二次报错。
+                    if (showWebView && !done && loadError == null) {
                         TextButton(onClick = {
                             performCapture(webViewRef?.url?.toString(), forced = true)
                         }) { Text("完成登录") }
@@ -157,6 +163,12 @@ fun HpuLoginScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                 }
             }
+        } else if (loadError != null) {
+            LoginLoadErrorCard(
+                message = loadError!!,
+                onRetry = { loadError = null },
+                onBack = onBack,
+            )
         } else {
             AndroidView(
                 modifier = Modifier.fillMaxSize().padding(padding),
@@ -202,6 +214,40 @@ fun HpuLoginScreen(
                                 performCapture(url, forced = false)
                             }
 
+                            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                                // 新导航开始，清掉上一次的错误提示
+                                loadError = null
+                            }
+
+                            override fun onReceivedError(
+                                view: WebView,
+                                request: WebResourceRequest,
+                                error: WebResourceError,
+                            ) {
+                                // 只处理主文档；子资源（统计脚本/图片）失败不该整页报错
+                                if (!request.isForMainFrame) return
+                                val desc = error.description?.toString().orEmpty()
+                                CrashLog.w("login", "main frame error ${error.errorCode} $desc url=${request.url}")
+                                loadError = when (error.errorCode) {
+                                    ERROR_HOST_LOOKUP, ERROR_CONNECT, ERROR_TIMEOUT ->
+                                        "连不上学校统一认证服务器（$desc）。\n\n" +
+                                            "登录页（uia.hpu.edu.cn）只对校园网开放：请先连接校园 WiFi" +
+                                            "（HPUWNET）再登录。\n" +
+                                            "登录成功后就可以切回流量——课表同步在任何网络下都能用。"
+                                    else -> "登录页加载失败（$desc）。"
+                                }
+                            }
+
+                            override fun onReceivedHttpError(
+                                view: WebView,
+                                request: WebResourceRequest,
+                                errorResponse: WebResourceResponse,
+                            ) {
+                                if (!request.isForMainFrame) return
+                                CrashLog.w("login", "http error ${errorResponse.statusCode} url=${request.url}")
+                                loadError = "登录页返回异常（HTTP ${errorResponse.statusCode}），请稍后重试。"
+                            }
+
                             override fun doUpdateVisitedHistory(
                                 view: WebView,
                                 url: String?,
@@ -216,10 +262,53 @@ fun HpuLoginScreen(
                         // 而不是直接打 CAS+webvpn回调（那样会卡在 VPN 页）。
                         CrashLog.i("login", "start from ${HpuCasClient.ENTRY_JW}")
                         loadUrl(HpuCasClient.ENTRY_JW)
+                        // 兜底：CAS 不可达时 WebView 可能长时间停在白屏且不回调错误（默认超时 30s+），
+                        // 20 秒还没进度就直接告诉用户是网络问题，别让他盯着白屏猜。
+                        postDelayed({
+                            if (progress < 100 && loadError == null) {
+                                CrashLog.w("login", "load timeout: progress=$progress")
+                                loadError = "登录页加载超时。\n\n登录页（uia.hpu.edu.cn）只对校园网开放：" +
+                                    "请先连接校园 WiFi（HPUWNET）再登录。\n" +
+                                    "登录成功后就可以切回流量——课表同步在任何网络下都能用。"
+                            }
+                        }, 20_000)
                     }
                 },
             )
         }
+    }
+}
+
+/**
+ * 登录页加载失败时的兜底界面。
+ *
+ * 2026-12-01 真机：WiFi 关着、只剩移动数据时，CAS（uia.hpu.edu.cn）从公网不可达，
+ * WebView 就是一片纯白 —— 用户既不知道原因是什么，也没有重试的入口。
+ * 这里把原因、该做什么、以及「缓存课表还在」都写清楚。
+ */
+@Composable
+private fun LoginLoadErrorCard(
+    message: String,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("打不开登录页", style = MaterialTheme.typography.titleMedium)
+        Text(message, style = MaterialTheme.typography.bodyMedium)
+        Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+            Text("重试")
+        }
+        TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            Text("返回")
+        }
+        Text(
+            "已同步过的课表仍保存在本地，不会因为会话过期而丢失。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
