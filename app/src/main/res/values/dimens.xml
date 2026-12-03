@@ -53,4 +53,13 @@
     <dimen name="widget_bar_h_sm">16dp</dimen>  <!-- 数据块：贴着块名 -->
     <dimen name="widget_bar_h_triple">42dp</dimen> <!-- 2×2 紧凑三行档：比默认 26dp 长，略短于三行文字（PR #18） -->
     <dimen name="widget_triple_line_gap">2dp</dimen> <!-- 2×2 紧凑三行档行距（账本同步见 nextClassSpacedRowsDp） -->
+
+    <!-- ── 电量组件（4×2）────────────────────────────────────────
+         余额是主角：数字档比课名还大（28dp）。4×2 的画布宽 342dp，
+         两栏各约 150dp，`-1234.56` 这种极端值也放得下。 -->
+    <dimen name="widget_energy_value">28dp</dimen>   <!-- 「141.50」 -->
+    <dimen name="widget_energy_unit">12dp</dimen>    <!-- 「度」 -->
+    <dimen name="widget_energy_label">12dp</dimen>   <!-- 「照明 / 空调」 -->
+    <dimen name="widget_energy_status">10.5dp</dimen><!-- 「余额充足 / 余额偏低 / 欠费」 -->
+    <dimen name="widget_energy_header">11.5dp</dimen><!-- 「宿舍用电」 -->
 </resources>

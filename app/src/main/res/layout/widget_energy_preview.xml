@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「宿舍电量」4×2 在选择器里的实时预览（真实画布 342×195dp）。
+
+  口径同 widget_today_classes_preview：预览不走 RemoteViews，拿不到运行期 tint，
+  所以颜色与样例数字都写死；数字是虚构的样例（141.50 / 7.97），不代表任何真实宿舍。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="@dimen/widget_pad">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/widget_energy_title"
+            android:textColor="@color/widget_text"
+            android:textSize="@dimen/widget_energy_header"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/widget_gap"
+            android:layout_weight="1"
+            android:ellipsize="start"
+            android:gravity="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/widget_energy_preview_location"
+            android:textColor="@color/widget_text_hint"
+            android:textSize="@dimen/widget_footer" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="@dimen/widget_gap"
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/widget_energy_light"
+                android:textColor="@color/widget_text_dim"
+                android:textSize="@dimen/widget_energy_label" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/widget_gap_xs"
+                android:baselineAligned="true"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="@string/widget_energy_preview_light"
+                    android:textColor="@color/widget_text"
+                    android:textSize="@dimen/widget_energy_value"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:includeFontPadding="false"
+                    android:text="@string/widget_energy_unit"
+                    android:textColor="@color/widget_text_hint"
+                    android:textSize="@dimen/widget_energy_unit" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_energy_status_ok"
+                android:textColor="@color/widget_text_hint"
+                android:textSize="@dimen/widget_energy_status" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="@dimen/widget_gap"
+            android:layout_marginEnd="@dimen/widget_gap"
+            android:alpha="0.2"
+            android:background="@color/widget_divider" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/widget_energy_ac"
+                android:textColor="@color/widget_text_dim"
+                android:textSize="@dimen/widget_energy_label" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/widget_gap_xs"
+                android:baselineAligned="true"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="@string/widget_energy_preview_ac"
+                    android:textColor="@color/widget_text"
+                    android:textSize="@dimen/widget_energy_value"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:includeFontPadding="false"
+                    android:text="@string/widget_energy_unit"
+                    android:textColor="@color/widget_text_hint"
+                    android:textSize="@dimen/widget_energy_unit" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/widget_energy_status_low"
+                android:textColor="@color/widget_text_hint"
+                android:textSize="@dimen/widget_energy_status" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/widget_gap_xs"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="@string/widget_energy_preview_updated"
+        android:textColor="@color/widget_text_hint"
+        android:textSize="@dimen/widget_footer" />
+</LinearLayout>

@@ -105,7 +105,7 @@ private const val ROUTE_ABOUT = "about"
 private const val ROUTE_APPEARANCE = "appearance"
 private const val ROUTE_WIDGET_SETTINGS = "widget_settings"
 private const val ROUTE_STORAGE = "storage"
-private const val ROUTE_ELECTRICITY = "electricity"
+private const val ROUTE_ELECTRICITY = AppRoutes.ELECTRICITY
 private const val ROUTE_FREE_ROOM = "free_room"
 
 /** "重新裁剪"时用这个占位值代替相册 URI */

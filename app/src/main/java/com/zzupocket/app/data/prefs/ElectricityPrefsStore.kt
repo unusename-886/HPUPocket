@@ -117,8 +117,33 @@ class ElectricityPrefsStore(context: Context) {
             .apply()
     }
 
+    /**
+     * 低电量提醒阈值（度）。默认 10 度 —— 学校电表按"欠费断电"跑，
+     * 低于 10 度基本就是"还能撑两三天"，再晚提醒没意义。
+     *
+     * 存的是**主读数**（照明优先）的阈值，照明与空调是两套表计、余额互不相通，
+     * 但对用户来说"宿舍还有多少电"就是一回事，不必拆成两个阈值。
+     */
+    var lowKwhThreshold: Double
+        get() = prefs.getFloat(K_LOW_THRESHOLD, 10f).toDouble()
+        set(value) {
+            prefs.edit().putFloat(K_LOW_THRESHOLD, value.coerceIn(1.0, 100.0).toFloat()).apply()
+        }
+
+    /**
+     * 上一次低电提醒的"日期 + 读数"，用于去重：同一天同一读数只提醒一次。
+     * 存成 `yyyy-MM-dd|12.34`，读数变了（继续掉）才再提醒。
+     */
+    var lastLowAlert: String
+        get() = prefs.getString(K_LOW_ALERT, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(K_LOW_ALERT, value).apply()
+        }
+
     companion object {
         private const val PREFS = "electricity_cache"
+        private const val K_LOW_THRESHOLD = "low_threshold"
+        private const val K_LOW_ALERT = "low_alert"
         private const val K_CAMPUS_KEY = "campus_key"
         private const val K_CAMPUS_LABEL = "campus_label"
         private const val K_BASE = "base"

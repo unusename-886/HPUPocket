@@ -212,6 +212,10 @@ class ElectricityViewModel : ViewModel() {
                     )
                     readings.save(result)   // 落本地历史，供首页趋势图用
                     prefs.saveReading(result, locationText(_state.value))
+                    // 桌面电量组件立即跟上：用户刚查完，桌面上还是旧数字说不过去
+                    AppGraph.appContextOrNull()?.let { ctx ->
+                        runCatching { com.zzupocket.app.ui.widget.Widgets.refreshAll(ctx) }
+                    }
                 } else {
                     CrashLog.w("electricity", "balance not found in result page")
                     _state.value = _state.value.copy(

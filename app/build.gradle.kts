@@ -42,12 +42,14 @@ android {
         // 9: 0.2.7-hpu —— project.id 改放 URL query（body 无效）+ 入口页报错时扒首页真实链接
         // 10: 0.2.8-hpu —— 电费本地记录+首页趋势图、空教室改跳企业微信H5、
         //     课表同步并发去重、周课表最后一节裁切修复
-        versionCode = 10
+        // 11: 0.3.0-hpu —— 4×2 宿舍电量组件（左照明/右空调）、6 小时定时采样、
+        //     日用量差分与趋势双视图、低电提醒（阈值可配）
+        versionCode = 11
         // 版本号不带 -P6 那种阶段后缀（阶段划分是 docs 的事）；预发行用标准 rc 标记（如 0.33.0-rc1），
         // AppUpdate.compareVersions 对它有专门规则：rc < 同号正式版，正式版发布后已装 rc 的用户能看到红点。
         // ⚠️ 升级判断只认 versionCode（Android 的规则），versionName 是给人看的；
         // 所以改名号（哪怕是"变小"的数字）都不会影响覆盖安装，每次发版 versionCode 必须 +1。
-        versionName = "0.2.8-hpu"
+        versionName = "0.3.0-hpu"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

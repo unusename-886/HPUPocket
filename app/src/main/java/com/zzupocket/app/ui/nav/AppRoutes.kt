@@ -15,6 +15,13 @@ object AppRoutes {
     const val CAMPUS = "campus"
 
     /**
+     * 整页路由（不是 tab）：桌面组件点进来时压栈，返回键回到今天页。
+     * 值必须与 `AppNav` 里那个 `private const val ROUTE_ELECTRICITY` 一致 ——
+     * 那里已经改成引用这个常量，别再写字面量。
+     */
+    const val ELECTRICITY = "electricity"
+
+    /**
      * 小组件带过来的路由 extra。
      *
      * MainActivity 读到它之后会**把它从 Intent 里删掉**：不删的话，转屏、切深色模式

@@ -47,10 +47,18 @@ object Widgets {
         val nextIds = idsOf(appContext, mgr, NextClassWidget::class.java)
         val todayIds = idsOf(appContext, mgr, TodayClassesWidget::class.java)
         val weekIds = idsOf(appContext, mgr, WeekClassesWidget::class.java)
-        if (nextIds.isEmpty() && todayIds.isEmpty() && weekIds.isEmpty()) return
+        val energyIds = idsOf(appContext, mgr, EnergyWidget::class.java)
+        if (nextIds.isEmpty() && todayIds.isEmpty() && weekIds.isEmpty() && energyIds.isEmpty()) return
 
         withContext(Dispatchers.Default) {
             val prefs = WidgetData.prefs()
+
+            // 电量组件跟课表没关系：先刷它，免得课表读库慢/失败把它拖住
+            if (energyIds.isNotEmpty()) {
+                runCatching { WidgetData.loadEnergy() }
+                    .onSuccess { EnergyWidget.render(appContext, mgr, energyIds, it, prefs) }
+                    .onFailure { Log.w(TAG, "读取电量失败，本轮不刷新该组件", it) }
+            }
 
             if (nextIds.isNotEmpty() || todayIds.isNotEmpty()) {
                 val schedule = runCatching { WidgetData.loadSchedule() }.getOrElse {

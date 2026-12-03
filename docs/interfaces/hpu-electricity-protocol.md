@@ -159,3 +159,56 @@ GET https://sdcx.hpu.edu.cn/Default.aspx   → 查询页（含 __VIEWSTATE）
   表现为"这个房间查不到"）。UI 照实显示负值并标「欠费」。
 - **缴费/明细**：不在 App 内实现，跳微信公众号「河南理工大学微后勤」（复制公众号名 + 拉起微信，
   系统无公开接口能直达某个公众号主页）。
+
+---
+
+## 10. 桌面组件与定时采样（0.3.0-hpu）
+
+### 10.1 4×2 电量组件
+
+| 项 | 取值 |
+|---|---|
+| 布局 | `res/layout/widget_energy.xml`（左照明 / 右空调，中间 1dp 分隔线） |
+| 声明 | `res/xml/energy_widget_info.xml`（4×2，340×165dp，与「今明课表」同一套尺寸口径） |
+| 预览 | `previewLayout=@layout/widget_energy_preview` + `previewImage=@drawable/widget_preview_energy` |
+| 数据 | `energy_readings` 按 `accountType` 取**最新一条**；库为空时回退 `ElectricityPrefsStore` 缓存 |
+| 空态 | 从未查过 → 居中「还没有电量记录 / 打开 App 查一次电量」 |
+| 点击 | `AppRoutes.ELECTRICITY` → `MainActivity` 消费 `EXTRA_ROUTE` → `AppNav` 压栈到电费页 |
+| 刷新 | `Widgets.refreshAll`（打开 App / 查询成功 / 采样完成 / 系统 30 分钟定时） |
+
+口径细则：
+
+- **不显示 0.00 代替"没数据"**。0 度意味着断电，与"没查过"是两件事，混起来会吓人。
+- **负值照实显示**并标「欠费」，与电费页、首页卡一致（欠费是正常业务数据）。
+- 组件本身**不发请求**：读一次 Room + 一次 SharedPreferences，几十毫秒；网络留给 App 与采样任务。
+
+### 10.2 6 小时定时采样（`EnergySampleWorker`）
+
+- 周期 6 小时、约束 `NetworkType.CONNECTED`、首次延迟 15 分钟；
+  `enqueueUniquePeriodicWork(UPDATE)`，App 每次启动重复登记也不会重置周期。
+- 采样 = 用 `ElectricityPrefsStore` 记住的房间重放一次 `queryRoom`（与首页「一键刷新」同一条链路），
+  成功后落 `energy_readings`（主键 `(accountType, roomId, ts)`，天然幂等）。
+- 采样完成后连带做两件事：刷新桌面组件、判低电提醒。
+
+### 10.3 用量差分（`domain/EnergyUsage.kt`）
+
+相邻两次读数：下降 = 用电（计到**后一次读数所在日期**）；上升 = 充值（记为当日充值，**不计入用量**）；
+在 0.01 度内视为不变；负值（欠费）照常参与差分，`-5.00 → 2.00` 是充值 7 度，不是"用了 -7 度"。
+
+因此 **充值日不会出现负数用量**，但当充值日既有充值又有用电时，只能统计读数下降的部分，
+该日用量偏小 —— 这是数据本身的限制。
+
+### 10.4 低电提醒
+
+- 阈值 `ElectricityPrefsStore.lowKwhThreshold`，默认 10 度，电费页「低电提醒 → 调整」可改（5/10/20/30/50）。
+- 只看**主读数**（照明优先，没有照明表看空调）；欠费（负值）一定提醒。
+- 去重键 `日期|读数`：同一天同一读数只提醒一次，读数继续掉（又用了电）会再提醒。
+- 通道 `energy_low`，点击直达电费页；未授予通知权限时不写去重键，授权后仍能补一次。
+
+### 10.5 必须如实告知用户的局限
+
+> **趋势与提醒是本机采样推算，不是学校计费系统的官方数据。**
+
+WorkManager 在国产 ROM（Flyme / MIUI / HyperOS / EMUI）上会被省电策略压制：可能延后数小时、
+被冻结、或整次跳过。采样间隔一旦拉长，日用量会被"摊"到后一天，曲线呈锯齿状。
+界面（趋势卡副标题、阈值对话框）与发布说明都写了这句，不做"官方数据"的暗示。

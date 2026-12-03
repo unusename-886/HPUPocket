@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「宿舍电量」组件声明（4×2）。
+
+  尺寸口径与「今明课表」完全一致（见 today_classes_widget_info.xml 的长注释）：
+  `minWidth/minHeight` 只是给启动器猜格子的老提示，官方老公式在目标真机上是错的，
+  这里按**实测**的 4 列 × 2 行声明 340×165dp，保证装上就是 4×2。
+
+  与课表组件的两点不同：
+   · `updatePeriodMillis` 保留 30 分钟（系统下限）：电量几乎不变，但定时重读一次本地库
+     能自愈"用户清了 App 数据/换了主题"这类情况，代价只是一次 Room 查询；
+   · 组件**不参与上下课边界闹钟**（见 Widgets.onProviderDisabled 的注释），
+     它的刷新时机是「查询成功 / 采样完成 / 打开 App / 系统定时」。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_energy_desc"
+    android:initialLayout="@layout/widget_loading"
+    android:maxResizeHeight="250dp"
+    android:maxResizeWidth="340dp"
+    android:minHeight="165dp"
+    android:minResizeHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:minWidth="340dp"
+    android:previewImage="@drawable/widget_preview_energy"
+    android:previewLayout="@layout/widget_energy_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="2"
+    android:targetCellWidth="4"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

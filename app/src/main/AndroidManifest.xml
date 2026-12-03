@@ -164,6 +164,19 @@
                 android:resource="@xml/week_classes_widget_info" />
         </receiver>
 
+        <!-- 宿舍电量 4×2：左照明、右空调，只读本地库；点击进电费页 -->
+        <receiver
+            android:name=".ui.widget.EnergyWidget"
+            android:exported="false"
+            android:label="@string/widget_energy">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/energy_widget_info" />
+        </receiver>
+
         <!-- 上下课时间点的刷新闹钟（显式 Intent，不需要 intent-filter）。
              系统对组件的定时刷新下限是 30 分钟，靠它补偿"上课那一刻桌面还挂着下一节"的问题。 -->
         <receiver

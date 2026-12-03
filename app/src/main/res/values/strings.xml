@@ -45,4 +45,25 @@
     <string name="widget_preview_next_name">大学物理</string>
     <string name="widget_preview_next_range">10:00-11:35</string>
     <string name="widget_preview_next_place">南校区1号教学楼 1103</string>
+
+    <!-- ── 电量组件（4×2）── -->
+    <string name="widget_energy">宿舍电量</string>
+    <string name="widget_energy_desc">左边照明、右边空调，显示最近一次查到的余额；点一下进电费页</string>
+    <string name="widget_energy_title">宿舍用电</string>
+    <string name="widget_energy_light">照明</string>
+    <string name="widget_energy_ac">空调</string>
+    <string name="widget_energy_unit">度</string>
+    <string name="widget_energy_placeholder">—</string>
+    <string name="widget_energy_status_ok">余额充足</string>
+    <string name="widget_energy_status_low">余额偏低</string>
+    <string name="widget_energy_status_owe">欠费</string>
+    <string name="widget_energy_status_none">未记录</string>
+    <string name="widget_energy_empty_title">还没有电量记录</string>
+    <string name="widget_energy_empty_msg">打开 App 查一次电量\n桌面就会显示余额</string>
+    <string name="widget_energy_updated">更新于 %1$s · 本机记录</string>
+    <!-- 预览样例（虚构数字，不代表真实宿舍） -->
+    <string name="widget_energy_preview_location">南校区 · 竹园1号楼 101</string>
+    <string name="widget_energy_preview_light">141.50</string>
+    <string name="widget_energy_preview_ac">7.97</string>
+    <string name="widget_energy_preview_updated">更新于 11-20 21:42 · 本机记录</string>
 </resources>

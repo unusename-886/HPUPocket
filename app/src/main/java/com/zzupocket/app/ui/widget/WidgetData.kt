@@ -7,6 +7,26 @@ import java.time.LocalDate
 import java.time.LocalTime
 
 /**
+ * 「宿舍电量」组件一次刷新要画的全部东西。
+ *
+ * @param lightKwh 照明/寝室表计余额；null = 没记录（只装空调的楼栋也可能没有照明表）
+ * @param acKwh 空调表计余额；null = 没记录
+ * @param location 这批读数的房间（`南校区 · 竹园1号楼 101`），没有则空串
+ * @param updatedAt 读数时间（毫秒）；0 = 从未查过 → 组件显示引导文案
+ * @param threshold 低电量阈值（度），用于「余额偏低」标记
+ */
+data class WidgetEnergyBundle(
+    val lightKwh: Double? = null,
+    val acKwh: Double? = null,
+    val location: String = "",
+    val updatedAt: Long = 0L,
+    val threshold: Double = 10.0,
+) {
+    /** 有读数可展示（否则显示"打开 App 查一次"） */
+    val hasReading: Boolean get() = updatedAt > 0 && (lightKwh != null || acKwh != null)
+}
+
+/**
  * 小组件一次刷新要用到的全部课表数据。
  *
  * 打包成一个结构而不是让几个组件各查一遍库：它们看的是同一批数据，
@@ -139,10 +159,35 @@ object WidgetData {
         )
     }
 
+    /**
+     * 「宿舍电量」组件要用的数据：两套表计各一条**最新读数**。
+     *
+     * 取数口径（两条都只读本地，组件铁律）：
+     *  1. `energy_readings` 里 `accountType = light/ac` 的最新一行 —— 这是每次查询/采样都落的原始记录；
+     *  2. `ElectricityPrefsStore` 的缓存 —— 老版本用户（读数还没入库）与"刚查完但库里时序相同"的兜底。
+     *
+     * 两边的 ts 取**较新的那份**，避免出现"房间名是新的、数字是旧的"这种错位
+     * （它们本来就是同一次查询写进去的，正常情况 ts 相同，走库）。
+     */
+    suspend fun loadEnergy(): WidgetEnergyBundle {
+        val cached = runCatching { AppGraph.electricityPrefs.load() }.getOrNull()
+        val light = runCatching { AppGraph.energyReadingRepo.latest("light") }.getOrNull()
+        val ac = runCatching { AppGraph.energyReadingRepo.latest("ac") }.getOrNull()
+        val dbTs = maxOf(light?.ts ?: 0L, ac?.ts ?: 0L)
+        val cachedTs = cached?.timeMillis ?: 0L
+        val useDb = dbTs > 0 && dbTs >= cachedTs
+        return WidgetEnergyBundle(
+            lightKwh = if (useDb) light?.kwh else cached?.lightKwh,
+            acKwh = if (useDb) ac?.kwh else cached?.acKwh,
+            location = cached?.displayLocation.orEmpty(),
+            updatedAt = maxOf(dbTs, cachedTs),
+            threshold = runCatching { AppGraph.electricityPrefs.lowKwhThreshold }.getOrDefault(10.0),
+        )
+    }
+
     /** 「周课表」组件要用的数据：本周每天一列（周一..周日），只读本地 */
     data class WidgetWeekBundle(
-        /** 库里到底有没有课表数据（区分"假期"和"还没同步过"） */
-        val hasSchedule: Boolean,
+        /** 库里到底有没有课表数据（区分"假期"和"还没同步过"） */        val hasSchedule: Boolean,
         /** 本周是第几教学周；假期/学期外为 null */
         val week: Int?,
         /** 周一..周日（1..7）各自的课（已按节次排序） */

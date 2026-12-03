@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zzupocket.app.core.AppGraph
 import com.zzupocket.app.core.WeChatBridge
 import com.zzupocket.app.data.electricity.SdcxParser
 import com.zzupocket.app.ui.components.DescriptionText
@@ -134,6 +137,8 @@ fun ElectricityScreen(onBack: () -> Unit) {
             }
 
             MoreServicesCard()
+
+            LowAlertCard()
 
             Spacer(Modifier.height(8.dp))
         }
@@ -841,5 +846,85 @@ private fun MoreServicesCard() {
                 color = MaterialTheme.colorScheme.outline,
             )
         }
+    }
+}
+
+/* ------------------------------------------------------------------ 低电提醒 */
+
+/**
+ * 「低电提醒」：阈值可调（默认 10 度），由 6 小时采样任务在后台判断并通知。
+ *
+ * 为什么不做开关：采样任务本身就是趋势数据来源，关掉它趋势就断了；
+ * 真正会烦人的是"阈值太低/太高"，所以只暴露阈值。
+ */
+@Composable
+private fun LowAlertCard() {
+    val prefs = remember { AppGraph.electricityPrefs }
+    var threshold by remember { mutableStateOf(prefs.lowKwhThreshold) }
+    var picking by remember { mutableStateOf(false) }
+
+    GlassCard(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("低电提醒", style = MaterialTheme.typography.titleSmall)
+                DescriptionText("余额低于 ${threshold.toInt()} 度时通知一次；后台每 6 小时采样，欠费一定提醒。")
+            }
+            TextButton(onClick = { picking = true }) { Text("调整") }
+        }
+    }
+
+    if (picking) {
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text("低电提醒阈值") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    listOf(5.0, 10.0, 20.0, 30.0, 50.0).forEach { value ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 44.dp)
+                                .clickable {
+                                    threshold = value
+                                    prefs.lowKwhThreshold = value
+                                    picking = false
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                "${value.toInt()} 度",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (threshold == value) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                            )
+                            if (threshold == value) {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "提示：采样由系统调度，国产 ROM 可能延后；趋势与提醒都是本机推算，非学校官方数据。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { picking = false }) { Text("关闭") }
+            },
+        )
     }
 }

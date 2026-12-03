@@ -190,9 +190,15 @@ private fun TodayElectricityCard(onOpenElectricity: () -> Unit) {
                     onClick = {
                         refreshing = true
                         scope.launch {
-                            AppGraph.electricityRefresher.refresh()
+                            val result = AppGraph.electricityRefresher.refresh()
                             cached = AppGraph.electricityPrefs.load()
                             refreshing = false
+                            // 桌面上那张电量卡跟着变（同一个数，不该两处不一致）
+                            if (result != null) {
+                                runCatching {
+                                    AppGraph.appContextOrNull()?.let { com.zzupocket.app.ui.widget.Widgets.refreshAll(it) }
+                                }
+                            }
                         }
                     },
                     modifier = Modifier.size(40.dp),

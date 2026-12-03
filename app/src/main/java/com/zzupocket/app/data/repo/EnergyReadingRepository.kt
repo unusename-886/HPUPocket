@@ -7,6 +7,7 @@ import com.zzupocket.app.data.db.EnergyReadingEntity
 import com.zzupocket.app.data.electricity.SdcxElectricityClient
 import com.zzupocket.app.data.electricity.SdcxParser
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * 电量读数的本地历史。
@@ -43,6 +44,10 @@ class EnergyReadingRepository(private val dao: EnergyReadingDao) {
     /** 某表计（light/ac）最近 N 条，供趋势图观察 */
     fun observeType(type: String, limit: Int = 30): Flow<List<EnergyReadingEntity>> =
         dao.observeByType(type, limit)
+
+    /** 某表计的**最新一条**（桌面组件只要这一个数）；没有记录返回 null */
+    suspend fun latest(type: String): EnergyReadingEntity? =
+        runCatching { dao.observeByType(type, 1).first() }.getOrNull()?.firstOrNull()
 }
 
 /** 表计类型 → 表里的稳定 key（不要用 label 当 key，label 是给用户看的中文） */
